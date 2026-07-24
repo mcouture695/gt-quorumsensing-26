@@ -1,1 +1,592 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathrsfs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\newenvironment{mytikzpicture}{\begin{center}\vspace*{0.75cm}\begin{tikzpicture}}
+{\
+\end{tikzpicture}\end{center}\vspace*{0.5cm}
 
+}
+\usepackage[top=1in, bottom=1in, left=1in, right=1in]{geometry}
+\usepackage{tcolorbox}
+
+\newenvironment{newassumption}
+{\begin{tcolorbox}[colback=blue!5, colframe=blue!55!black!25, coltitle=black, title=\textbf{Assumption}]} % Starts the box
+{\
+\end{tcolorbox}} % Closes the box after your text
+\usepackage{comment}
+
+\title{Competition Exclusion in Two-Strain Epidemiological Models}
+\author{Mary Couture, Canela Tustin}
+\date{June 1 - July 24, 2026}
+
+\begin{document}
+
+\maketitle
+
+
+
+\subsection{Resources}
+Code used to generate time series, solve equations, and perform various numerical calculations may be found at https://github.com/mcouture695/gt-quorumsensing-26.
+\section{Background}
+
+Compartmental epidemiological models track the movement of a population between stages of disease progression. They are useful to predict trends in disease outbreaks and give estimates of the burden of a disease in a population. \\
+
+A standard compartmental epidemiological model is the SEIR ( Susceptible, Exposed, Infected, and Recovered) model. These stages represent a typical progression of disease within a host, from before they are exposed to a pathogen to the stage after they recover from disease. \\
+
+\begin{mytikzpicture}[
+roundnode/.style={circle, draw=green!60, fill=green!5, very thick, minimum size=7mm},
+squarednode/.style={rectangle, draw=red!60, fill=red!5, very thick, minimum size=5mm},
+]
+%Nodes
+\node[squarednode]      (maintopic)                              {E};
+\node[squarednode]        (uppercircle)       [left=of maintopic] {S};
+\node[squarednode]      (rightsquare)       [right=of maintopic] {I};
+\node[squarednode]        (lowercircle)       [right=of rightsquare] {R};
+
+%Lines
+\draw[->] (uppercircle.east) -- (maintopic.west);
+\draw[->] (maintopic.east) -- (rightsquare.west);
+\draw[->] (rightsquare.east) -- (lowercircle.west);
+\end{mytikzpicture}
+
+In this project, we use a bacterial model with parameters based on Strep pneumoniae and P. aeruginosa, two highly studied species. We use the SLHR model -- Susceptible, Low Density, High Density, Recovered.  We essentially rename the E and I compartments to L and H, for low and high density of bacterial population in a host. At high density of bacterial population, the infection is transmittable. \\
+
+It is important to note that there are multiple strains of these bacteria, with slightly different properties and transmissibility. To incorporate this fact into our model, we create a modified SLHR model, which models the spread of two strains at once and incorporates competition through quorum sensing. \\
+
+We begin by analyzing a two-strain SLHR model -- finding equilibrium points and its basic reproduction number. Our goal is to find a coexistence equilibrium in our model, since real-life data shows that multiple strains of diseases often coexist in populations. \\
+
+The model we use is based on QS dynamics. As bacterial population grows, so does the release of signal molecules.  At sufficiently high signal concentrations, bacteria such as Strep pneumoniae begin to express the gene that regulates infection and transmissibility. As seen in the bacterial model below, the signal molecule concentration is affected by the decay of the molecule over time, as well as mass transfer, or its movement because of the environment. We will show how we use QS dynamics and the biological properties of Strep pneumoniae to determine our $\gamma, \beta$, and $\alpha$ parameters. \\
+
+Once we establish a model, we search for coexistence equilibria, where both strains of a disease are present in a population at equilibrium.
+
+\subsection{Quorum Sensing}
+Strains of Strep pneumoniae may compete within a host by using quorum sensing (QS). QS is a form of bacterial communication, mediated by signal molecules. The concentration of signal molecules signals may turn certain properties of the bacteria on or off. Of interest to us is the fact that signal molecules can turn on the expression of a certain gene in strep pneumococcus [4] which regulates its competition with another strain. A previous paper [4] has shown that a ``resident" strain, which has spent more time in the host, is much more likely to beat the ``challenger" strain in this QS competition. This is a fact which we are aiming to better incorporate into our model. 
+
+\subsection{Notation}
+$\dot{X} = \frac{dX}{dt}$ per standard dot notation.\\
+$R_{0,i}$ is the basic reproductive number of strain i.\\
+SLHR: Susceptible-Low density-High density-Recovered.\\
+DFE: Disease Free Equilibrium.\\
+EE: Endemic Equilibrium.\\
+CE: Coexistence (two-strain endemic) equilibrium.\\
+QS: Quorum Sensing
+
+\subsection{Simple Two Strain Models}
+
+We start with a simple nondimensionalized SLHR two-strain model.  Equations:
+$$\dot{S} = \Lambda - \beta_1SH_1 - \beta_2SH_2 - \mu S$$
+$$\dot{L_1} = \beta_1SH_1 - (\alpha_1 + \mu)L_1$$
+$$\dot{L_2} = \beta_2SH_2 - (\alpha_2 + \mu)L_2$$
+$$\dot{H_1} = \alpha_1L_1 - (\gamma_1 + \mu)H_1$$
+$$\dot{H_2} = \alpha_2L_2 - (\gamma_2 + \mu)H_2$$
+$$\dot{R} = \gamma_1H_1 + \gamma_2H_2 - \mu R$$
+
+\vspace{0.25in}
+\begin{center}
+\begin{tikzpicture}[
+% Custom node styling
+    squarednode/.style={
+        rectangle, 
+        draw=red!60, 
+        fill=red!5, 
+        very thick, 
+        minimum size=8mm, 
+        align=center
+    },
+     invnode/.style={
+        rectangle, 
+        draw=white!60, 
+        fill=white!5, 
+        very thin, 
+        minimum size=0.1mm, 
+        align=center
+    },
+    % Uniform spacing between nodes
+    node distance=2cm
+]
+%Nodes
+\node[squarednode] (maintopic) {$L_1$};
+\node[squarednode] (uppercircle) [left=of maintopic] {S};
+\node[squarednode] (lowleftsquare) [below=of maintopic] {$L_2$};
+\node[squarednode] (uprightsquare) [right=of maintopic] {$H_1$};
+\node[squarednode] (lowrightsquare) [right=of lowleftsquare] {$H_2$};
+\node[squarednode] (lowercircle) [right=of lowrightsquare] {R};
+
+%Edges
+\draw[->] (uppercircle.east) -- (maintopic.west);
+\draw[->] (uppercircle.east) -- (lowleftsquare.west);
+\draw[->] (maintopic.east) -- (uprightsquare.west);
+%\draw[->] (maintopic.south east) -- (lowrightsquare.north west);
+%\draw[->] (lowleftsquare.north east) -- (uprightsquare.south west);
+\draw[->] (lowleftsquare.east) -- (lowrightsquare.west);
+\draw[->] (lowrightsquare.east) -- (lowercircle.west);
+\draw[->] (uprightsquare.east) -- (lowercircle.west);
+%\draw[->] (lowercircle.south) to[out = 270, in = 270] (uppercircle.south);
+\end{tikzpicture}%
+\end{center}
+\vspace{0.25in}
+
+We calculate the $R_0$ of this model using [2]:\\
+Let $f_{box}$ be all new infections entering $box$, and $v_{box}$ be all other movement in $box$, oriented out of $box$.
+Then:\\
+$$f_{L_1} = \beta_1SH_1$$
+$$f_{L_2} = \beta_2SH_2$$
+$$f_{H_1} = f_{H_2} = 0$$
+$$v_{L_1} = (\alpha_1 + \mu)L_1$$
+$$v_{L_2} = (\alpha_2 + \mu)L_2$$
+$$v_{H_1} = (\gamma_1 + \mu)H_1$$
+$$v_{H_2} = (\gamma_2 + \mu)H_2$$
+Thus $\mathcal{F} = \left. \frac{d}{di}[f_i]\right|_{DFE}$ and $\mathcal{V} = \left. \frac{d}{di}[v_i]\right|_{DFE}$\\
+$$\mathcal{F} = \left[ \begin{matrix} 0 & 0 & \beta_1\Lambda / \mu & 0\\0 & 0 & 0 & \beta_2 \Lambda / \mu \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0
+\end{matrix} \right]$$
+
+$$\mathcal{V} = \left[ \begin{matrix} \alpha_1 + \mu &  0 & 0 & 0\\0 & \alpha_2 + \mu & 0 & 0 \\ 0 & 0 & \gamma_1 + \mu & 0 \\ 0 & 0 & 0 & \gamma_2 + \mu
+\end{matrix} \right]$$
+
+$$\mathcal{V}^{-1} = \left[ \begin{matrix} \frac{1}{\alpha_1 + \mu} &  0 & 0 & 0\\0 & \frac{1}{\alpha_2 + \mu} & 0 & 0 \\ 0 & 0 & \frac{1}{\gamma_1 + \mu} & 0 \\ 0 & 0 & 0 & \frac{1}{\gamma_2 + \mu}
+\end{matrix} \right]$$
+
+The next generation matrix $\mathcal{FV}^{-1}$ is thus:
+$$\mathcal{FV}^{-1} = \left[ \begin{matrix} 0 & 0 & 0 & 0\\0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0
+\end{matrix} \right]$$
+
+The $R_0$ of the epidemic is the spectral radius of this matrix [2].
+\begin{equation} R_0 = \max_{i \in \{1,2\}} \left\{ \frac{\Lambda \beta_i \alpha_i}{\mu (\alpha_i + \mu) (\gamma_i + \mu)}\right. \end{equation}
+
+With this preliminary calculation, we solve for the CE, which occurs when $H_1, H_2 > 0$ and all time derivatives are zero (steady state).
+
+When we set all the steady state equations to zero and solve for variables, we get the following set of equations:
+
+\begin{align*}
+    R &= \frac{\gamma_1H_1 + \gamma_2H_2}{\iota + \mu}\\
+S &= \frac{\Lambda + \iota R}{\beta_1H_1 + \beta_2H_2 + \mu}\\
+L_1 &= \frac{\beta_1SH_1}{\alpha_1 + \mu} = \frac{\gamma_1 + \mu}{\alpha_1}H_1\\
+L_2 &= \frac{\beta_2SH_2}{\alpha_2 + \mu} = \frac{\gamma_2 + \mu}{\alpha_2}H_2
+\end{align*}
+
+From the equations for $L_1$ and $L_2$, we find that both $S = \frac{(\alpha_1 + \mu)(\gamma_1 + \mu)}{\alpha_1 \beta_1}$ and that $S = \frac{(\alpha_2 + \mu)(\gamma_2 + \mu)}{\alpha_2 \beta_2}$. Since our formula for the basic reproduction number is $R = \frac{\Lambda \alpha_i \beta_i}{(\alpha_i + \mu)(\gamma_i + \mu)}$, our result for $S$ means that the reproduction numbers for both strains must be the same in order to have an endemic equilibrium. \\
+
+$\therefore$ An endemic equilibrium does not exist for strains with different basic reproduction numbers, which means the CE is not biologically feasible.
+Thus there is no biologically feasible CE for mass action incidence in a standard two-strain model.
+
+\subsection{Parameters}
+
+Our parameters are listed in tabular form below.
+
+\resizebox{0.8\linewidth}{!}{%
+\begin{tabular}{||c l l ||} 
+ \hline
+ Symbol & Value & Meaning \\ [0.5ex] 
+ \hline\hline
+ $\Lambda$ & .01 & Recruitment coefficient \\ 
+ \hline
+ $\mu$ & 1/3e5 & Demographic mortality rate \\
+ \hline
+ $\alpha_1$ & 1.46 & 1/latent for strain 1 (6hr)\\
+ \hline
+ $\alpha_2$ & 1.46 & 1/latent for strain 2 (6hr)\\
+ \hline
+ $\beta_1$ & 0.008 & Transmission constant for strain 1\\
+ \hline
+ $\beta_2$ & 0.008 & Transmission constant for strain 2\\
+ \hline
+ $\gamma_1$ & 1/21 & Recovery coefficient for strain 1\\
+ \hline
+ $\gamma_2$ & 1/21 & Recovery coefficient for strain 2\\
+ \hline
+ $\iota$ & 1/90 & Waning immunity constant\\
+ \hline
+\end{tabular}
+}%
+
+$\Lambda$ and $\mu$ are standard demographic recruitment and mortality for a nondimensionalized SEIR.  $\iota$ is $\frac{1}{immunity}$ and assumes a period post-infection where an individual is resistant to the disease before the immune response fades and they return to the susceptible pool. 
+
+Below we will show how we estimated some of these parameters with biological information.
+
+\section{Bacterial Model}
+We set our approximate parameter values from [3] and [4].
+
+Using data from [4], we fit a curve for the bacterial population within a host:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{lightning talk figures/paper_population.png}
+    \caption{{Shen, P., Lees, J.A., Bee, G.C.W. et al. Pneumococcal quorum sensing drives an asymmetric owner–intruder competitive strategy during carriage via the competence regulon. Nat Microbiol 4, 198–208 (2019). https://doi.org/10.1038/s41564-018-0314-4}}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{lightning talk figures/population curve fit.png}
+    \caption{Time is in hours.  K = 1e4, k = log(1e4/100)/9, r = 2}
+\end{figure}
+
+The standard logistic growth peaked too quickly, so we include a slow exponential growth stage until we reach a critical population at $t \approx 9$:
+
+\begin{equation}
+\begin{aligned}
+    \label{eq:bacpop}
+\frac{dB}{dt} &= \begin{cases}
+    kB \text{ if } t <9\\
+    rB(1-\frac{B}{K}) \text{ if } t \ge 9
+\end{cases}\\
+\frac{d\ell}{dt} &= cEB - d \ell - m\ell\\
+E &= a + b(\frac{\ell}{\ell + q})
+\end{aligned}
+\end{equation}
+
+We use the above system of equations [5] to model the signal concentration $\ell$ and gene expression levels $E$ as well.\\
+
+
+These equations are the typical simple equations for signal molecule concentration and gene expression based on this concentration. Below, for reference, are images of gene expression and signal concentration based on time.
+
+\begin{figure}[H]
+        \centering
+        \includegraphics[width=0.5\linewidth]{lightning talk figures/expression conc.png}
+        \caption{Gene expression over time.  q = 0.875, a = 1000, b = 30000.  Bacterial parameters same as above.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{poster figures/signal_conc_poster.png}
+    \caption{c = 1.27e-5/2e4, d = 0.2, m = 0.2.  Bacterial and expression parameters as above.}
+\end{figure}
+
+Below is a graph which shows the general shape of gene expression, E, depending on signal molecule concentration.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{lightning talk figures/form of e.png}
+    \caption{General shape of the equation for $E$ as a function of $\ell$.}
+\end{figure}
+
+\section{Setting SLHR Parameters}
+\subsection{$\gamma$}
+
+We set $\gamma = 1/21$, because we estimate that it takes three weeks to recover from an infection with strep pneumococcus.  According to the Mayo Clinic, this is approximately correct for untreated strep.
+
+\subsection{$\beta$}
+
+Based on the $\beta$ parameter from a model from [3], which was nondimensionalized, we set $\beta = 0.008$, by adjusting their $\beta = 0.24$ with our own $\Lambda$ and $\mu$ parameters.
+$$\beta_{actual} = 0.24\mu/\Lambda$$
+
+\subsection{$\alpha$}
+We can estimate the $\alpha$ parameter, or one over the latency period of the infection, by analyzing the gene expression levels in the bacterial population. At a certain threshold of gene expression, we consider quorum sensing to be ``on," meaning the bacteria can be transmitted by the host.
+At this point, we assume that competition for superinfection is impossible.
+
+
+We set the threshold for ``High Density," or movement to the compartment where the disease is transmissible and infectious, the midway point between initial gene expression and the asymptotic level. 
+
+So, we define low signal concentration: $\ell < q$ and high signal concentration: $\ell \ge q$.
+
+Then, $\alpha = \frac{24}{t_f}$ where $t_f$ is the time in hours that it took to reach high concentration. $\alpha$ is a rate in $1/$days. 
+
+Solving, $\alpha \approx 1.46$
+
+\begin{comment}
+\subsection{Competition Dynamics}
+
+From [4], we find the following system of equations for describing bacterial populations when two strains are competing:
+
+$p_1 = \text{population of strain 1}$\\
+$p_2 = \text{population of strain 2}$\\
+$K = \text{carrying capacity}$\\
+$a_{RC}=\text{competition constant of resident on challenger}$\\
+$a_{CR}=\text{competition constant of challenger on resident}$\\
+$r_{chal, res} = \text{growth rate of challenger, resident}$
+
+$$\frac{dp_1}{dt} = p_1\cdot \frac{r_{res}}{K} \cdot (K - p_1 - a_{RC}\cdot p_2)$$
+
+$$\frac{dp_2}{dt} = p_2\cdot \frac{r_{chal}}{K} \cdot (K - p_2 - a_{CR}\cdot p_1)$$
+
+We have incorporated our own fitted model for the bacterial growth of one strain and used this paper's model to generate graphs showing the populations of two strains at a time, adjusting the parameters determining which strain is stronger, and how much of a time advantage the resident has. These graphs and related analyses may be useful in the future, for informing our superinfection model.
+\end{comment}
+
+\section{Waning Immunity Models}
+
+
+Now, we add waning immunity to our model. This means that we will have movement from the $S$ to the $R$ compartment, representing the fact that people who have recovered from a disease may lose their immune status after some time. Here, we estimate $\iota = 1/90$, meaning that immunity lasts roughly 3 months.
+
+$$\dot{S} = \Lambda - \beta_1SH_1 - \beta_2SH_2 - \mu S + \iota R$$
+$$\dot{L_1} = \beta_1SH_1 - (\alpha_1 + \mu)L_1$$
+$$\dot{L_2} = \beta_2SH_2 - (\alpha_2 + \mu)L_2$$
+$$\dot{H_1} = \alpha_1L_1 - (\gamma_1 + \mu)H_1$$
+$$\dot{H_2} = \alpha_2L_2 - (\gamma_2 + \mu)H_2$$
+$$\dot{R} = \gamma_1H_1 + \gamma_2H_2 - \mu R - \iota R$$
+
+
+\vspace{0.25in}
+\begin{center}
+\begin{tikzpicture}[
+% Custom node styling
+    squarednode/.style={
+        rectangle, 
+        draw=red!60, 
+        fill=red!5, 
+        very thick, 
+        minimum size=8mm, 
+        align=center
+    },
+     invnode/.style={
+        rectangle, 
+        draw=white!60, 
+        fill=white!5, 
+        very thin, 
+        minimum size=0.1mm, 
+        align=center
+    },
+    % Uniform spacing between nodes
+    node distance=2cm
+]
+%Nodes
+\node[squarednode] (maintopic) {$L_1$};
+\node[squarednode] (uppercircle) [left=of maintopic] {S};
+\node[squarednode] (lowleftsquare) [below=of maintopic] {$L_2$};
+\node[squarednode] (uprightsquare) [right=of maintopic] {$H_1$};
+\node[squarednode] (lowrightsquare) [right=of lowleftsquare] {$H_2$};
+\node[squarednode] (lowercircle) [right=of lowrightsquare] {R};
+
+%Edges
+\draw[->] (uppercircle.east) -- (maintopic.west);
+\draw[->] (uppercircle.east) -- (lowleftsquare.west);
+\draw[->] (maintopic.east) -- (uprightsquare.west);
+%\draw[->] (maintopic.south east) -- (lowrightsquare.north west);
+%\draw[->] (lowleftsquare.north east) -- (uprightsquare.south west);
+\draw[->] (lowleftsquare.east) -- (lowrightsquare.west);
+\draw[->] (lowrightsquare.east) -- (lowercircle.west);
+\draw[->] (uprightsquare.east) -- (lowercircle.west);
+\draw[->] (lowercircle.south) to[out = 270, in = 270] (uppercircle.south);
+\end{tikzpicture}%
+\end{center}
+\vspace{0.25in}
+
+When we add waning immunity, our $R_0$ value for the model is still the same. Intuitively, this is because when we add movement from $R$ to $S$, we are not affecting the movement between the susceptible and infected compartments.
+
+\subsection{Effect of Waning Immunity on EE}
+Adding $\iota$ helps generate the EE for the stronger strain. In all time series for the simpler model, both strains died out due to exhaustion of the susceptible population. However, when we added $\iota$, we saw that EE was possible. When the parameters for both strains were exactly the same, and in the more general case their $R_0$s were equal, both reached EE. Otherwise, one strain would reach an endemic level while the other died out. Below are a couple of time series with the same exact parameters, except one has $\iota = 1/90$ and the other has $\iota = 0$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{poster figures/iota_nogrid_updated.png}
+    \caption{$\iota = 1/90, \alpha = 1.46, \beta = 0.008, \gamma = 1/21$}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{poster figures/iota_0_updated.png}
+    \caption{$\iota = 0, \alpha = 1.46, \beta = 0.008, \gamma = 1/21$}
+\end{figure}
+
+\subsection{Calculating CE Conditions}
+\begin{newassumption}
+    A CE does not exist for this model either.
+\end{newassumption}
+
+In the equations we have for $L_1$ and $L_2$ when we set the steady state equations to zero and assume $H_1, H_2 > 0$:
+
+
+\begin{align*}
+L_1 &= \frac{\beta_1SH_1}{\alpha_1 + \mu} = \frac{\gamma_1 + \mu}{\alpha_1}H_1\\
+L_2 &= \frac{\beta_2SH_2}{\alpha_2 + \mu} = \frac{\gamma_2 + \mu}{\alpha_2}H_2
+\end{align*}
+
+These equations are the same as the ones in the simpler model, since they do not involve $\iota$. Thus, we can make the same finding that both $S = \frac{(\alpha_1 + \mu)(\gamma_1 + \mu)}{\alpha_1 \beta_1}$ and $S = \frac{(\alpha_2 + \mu)(\gamma_2 + \mu)}{\alpha_2 \beta_2}$, again showing that CE does not exist. 
+
+
+\section{Superinfection Models}
+Superinfection models allow one strain of a disease to displace another strain within a single host.  We allow this by assuming a low-density host is still susceptible to the other strain, moderated by some competition factor $w$.  
+\begin{equation}
+\label{eq:lsuper}
+    \dot{L_i} = \beta_iSH_i - \bm{w_j\beta_jL_iH_j} - (\alpha_i + \mu)L_i
+\end{equation}
+Here we see mass-action incidence between low-density hosts of strain i $L_i$ and transmitting high-density hosts of strain j $H_j$.  We modulate with the proportion constant $w_j$, which describes the competitive advantage strain j has in a host.
+\begin{newassumption}
+    During the latent incubation period (host in $L_i$), susceptibility to superinfection is constant.  High-density infections cannot experience superinfection.
+\end{newassumption}
+
+\subsection{Motivation}
+A strain capable of superinfection has access to a secondary host pool, which theoretically allows it to persist longer.  We further know from time series that an advantage in superinfection can overcome a disadvantage in fitness (lower $R_0$ for the strain) and allow a weaker strain to outcompete a stronger.  We therefore consider that superinfection could create the possibility of a coexistence equilibrium by equalizing effective $R$ values.
+
+\subsection{Building the Model}
+We maintain the waning immunity coefficient $\iota$, since it makes persistence of the disease much easier to achieve.\\
+Then, we add incident superinfections leaving the $L$ categories and entering $H$, as demonstrated in \eqref{eq:lsuper}.  The system thus has form
+\begin{equation}
+\label{eq:supsys}
+\begin{aligned}
+\dot{S} &= \Lambda- \beta_1SH_1 - \beta_2SH_2 - \mu S + \iota R\\
+\dot{L_1} &= \beta_1SH_1 -  w_2\beta_2L_1H_2 - \alpha_1L_1 - \mu L_1\\
+\dot{L_2} &= \beta_2SH_2 -  w_1\beta_1L_2H_1 - \alpha_2L_2 - \mu L_2\\
+\dot{H_1} &= \alpha_1L_1 + w_1\beta_1H_1L_2  - \gamma_1H_1 - \mu H_1\\
+\dot{H_2} &= \alpha_2L_2 + w_2\beta_2L_1H_2  - \gamma_2H_2 - \mu H_2\\
+\dot{R} &= \gamma_1H_1 + \gamma_2H_2 - \mu R - \iota R
+\end{aligned}
+\end{equation}
+
+We use the same parameters as in our simpler SLHR model, but with the addition of the $w_i$ parameters.
+
+\vspace{0.25in}
+\begin{center}
+\begin{tikzpicture}[
+% Custom node styling
+    squarednode/.style={
+        rectangle, 
+        draw=red!60, 
+        fill=red!5, 
+        very thick, 
+        minimum size=8mm, 
+        align=center
+    },
+     invnode/.style={
+        rectangle, 
+        draw=white!60, 
+        fill=white!5, 
+        very thin, 
+        minimum size=0.1mm, 
+        align=center
+    },
+    % Uniform spacing between nodes
+    node distance=2cm
+]
+%Nodes
+\node[squarednode] (maintopic) {$L_1$};
+\node[squarednode] (uppercircle) [left=of maintopic] {S};
+\node[squarednode] (lowleftsquare) [below=of maintopic] {$L_2$};
+\node[squarednode] (uprightsquare) [right=of maintopic] {$H_1$};
+\node[squarednode] (lowrightsquare) [right=of lowleftsquare] {$H_2$};
+\node[squarednode] (lowercircle) [right=of lowrightsquare] {R};
+
+%Edges
+\draw[->] (uppercircle.east) -- (maintopic.west);
+\draw[->] (uppercircle.east) -- (lowleftsquare.west);
+\draw[->] (maintopic.east) -- (uprightsquare.west);
+\draw[->] (maintopic.south east) -- (lowrightsquare.north west);
+\draw[->] (lowleftsquare.north east) -- (uprightsquare.south west);
+\draw[->] (lowleftsquare.east) -- (lowrightsquare.west);
+\draw[->] (lowrightsquare.east) -- (lowercircle.west);
+\draw[->] (uprightsquare.east) -- (lowercircle.west);
+\draw[->] (lowercircle.south) to[out = 270, in = 270] (uppercircle.south);
+\end{tikzpicture}%
+\end{center}
+\vspace{0.25in}
+
+We dilute the incidence with the competition constant $w$, where $0 \leq w \leq 1$.  To ensure this, we suggest $$w_i = \frac{\alpha_i}{\alpha_1 + \alpha_2} \quad \text{for  } i \in \{1,2\}$$
+This creates a direct dependence on the incubation period, which is determined by the QS model \eqref{eq:bacpop}.  In simplest terms, the strain with the shorter incubation perion (larger $\alpha$) would outcompete in a superinfected host, so this is a reasonable first-draft approximation.  We largely ignore this for now, but it is a useful approximation.
+
+\subsection{Effect of Superinfection: Time Series}
+
+Below are a couple of time series demonstrating the effect of superinfection. In these time series, strain 2 is the stronger strain, with $\alpha_2 = 2.5$ while $\alpha_1 = 2$. Without superinfection, strain 2 beats strain 1 in its peak number of cases, while if we set $w_1 = 1, w_2 = 0$, strain 1 has more cases.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{poster figures/no_superinfection_updated.png}
+    \caption{Strain 2 is stronger ($\alpha_2 = 2.5, \alpha_1 = 2$), and there is no superinfection. $\beta = 0.008, \gamma = 1/21, \iota = 1/90$}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{poster figures/strain_1_superinfection_updated.png}
+    \caption{Strain 2 is stronger, but strain 1 can superinfect. ($w_1 = 1, w_2 = 0, \beta = 0.008, \gamma = 1/21, \iota = 1/90, \alpha_1 = 2, \alpha_2 = 2.5$)}
+\end{figure}
+
+\subsection{Calculations}
+Unlike the simple model discussed in the introduction, we cannot find closed-form solutions to the steady-state system.  We look instead at the $R_0$s for both strains and find conditions on the coexistence equilibrium. 
+
+\subsubsection{$R_0$}
+We use the next generation matrix method in [2].  Recall that $v_{box}$ is all movement out of the box, while $f_{box}$ only includes new infections.  Superinfection is thus confined to the $v$ term.
+\begin{align*}
+f_{L_1} &= \beta_1SH_1 \\
+f_{L_2} &= \beta_2SH_2 \\
+f_{H_1} &= f_{H_2} = 0 \\
+v_{L_1} &= \beta_2L_1H_2 + (\alpha_1 + \mu)L_1 \\
+v_{L_2} &= (\alpha_2 + \mu)L_2 \\
+v_{H_1} &= (\gamma_1 + \mu)H_1 \\
+v_{H_2} &= (\gamma_2 + \mu)H_2 - \beta_2L_1H_2
+\end{align*}
+
+Thus $\mathcal{F} = \left. \frac{d}{di}[f_i]\right|_{DFE}$ and $\mathcal{V} = \left. \frac{d}{di}[v_i]\right|_{DFE}$\\
+
+We can see that any terms differing from the simple two-strain calculation are of the form $L_iH_j$.  Since the $R_0$ formula requires the DFE, where all $H_i, L_i = 0$, we can understand by observation that the $R_0$ for this model is the same as for the simple model: namely, 
+\begin{equation} R_0 = \max_{i \in \{1,2\}} \left\{ \frac{\Lambda \beta_i \alpha_i}{\mu (\alpha_i + \mu) (\gamma_i + \mu)}\right. \end{equation}
+When starting from the DFE, then, superinfection does not affect fitness of the strain.  [6] suggests that instead we should consider invasion--calculating the $R$ value at the endemic equilibrium of one strain--to see the effects of superinfection.  They discuss this option in detail, so we do not consider it here.
+
+\subsubsection{Conditions on a Coexistence Solution}
+\begin{newassumption}
+    Coexistence occurs when the steady state values $H_1^*, H_2^* > 0$.
+\end{newassumption}
+\begin{newassumption}
+    The CE exists.
+\end{newassumption}
+Consider \eqref{eq:supsys} at steady state:
+
+\begin{equation}
+\label{eq:supsyssteady}
+\begin{aligned}
+0 &= \Lambda- \beta_1SH_1 - \beta_2SH_2 - \mu S + \iota R\\
+0 &= \beta_1SH_1 -  w_2\beta_2L_1H_2 - \alpha_1L_1 - \mu L_1\\
+0 &= \beta_2SH_2 -  w_1\beta_1L_2H_1 - \alpha_2L_2 - \mu L_2\\
+0 &= \alpha_1L_1 + w_1\beta_1H_1L_2  - \gamma_1H_1 - \mu H_1\\
+0 &= \alpha_2L_2 + w_2\beta_2L_1H_2  - \gamma_2H_2 - \mu H_2\\
+0 &= \gamma_1H_1 + \gamma_2H_2 - \mu R - \iota R
+\end{aligned}
+\end{equation}
+
+We can solve the central four equations for $L_i$ and combine:\\
+
+$$\frac{\beta_1SH_1}{w_2\beta_2H_2 + (\alpha_1 + \mu)} = \frac{(\gamma_1 + \mu) - w_1\beta_1L_2}{\alpha_1}H_1$$
+$$\frac{\beta_2SH_2}{w_1\beta_1H_1 + \alpha_2 + \mu} = \frac{(\gamma_2 + \mu) - w_2\beta_2L_1}{\alpha_2}H_2$$
+Per our assumptions, we divide through by $H$.\\
+
+$$\frac{\beta_1S}{w_2\beta_2H_2 + (\alpha_1 + \mu)} = \frac{(\gamma_1 + \mu) - w_1\beta_1L_2}{\alpha_1}$$
+$$\frac{\beta_2S}{w_1\beta_1H_1 + \alpha_2 + \mu} = \frac{(\gamma_2 + \mu) - w_2\beta_2L_1}{\alpha_2}$$
+
+Isolate S.\\  
+$$S = \frac{w_2\beta_2H_2 + (\alpha_1 + \mu)}{\beta_1}\frac{(\gamma_1 + \mu) - w_1\beta_1L_2}{\alpha_1}$$
+$$S = \frac{w_1\beta_1H_1 + (\alpha_2 + \mu)}{\beta_2}\frac{(\gamma_2 + \mu) - w_2\beta_2L_1}{\alpha_2}$$
+Notice the reciprocal of $\frac{\alpha_i\beta_1}{(\alpha_i + \mu)(\gamma_i + \mu)}$.  We will use this to involve $R_0$.  
+We also multiply both sides by $\mu/\Lambda$ before expanding to make this more obvious.\\
+
+$$\mu S/\Lambda = \frac{1}{R_{0,1}}(1 + \frac{w_2\beta_2H_2}{\alpha_1 + \mu} - \frac{w_1\beta_1L_2}{\gamma_1 + \mu} - \frac{w_1w_2\beta_1\beta_2L_2H_2}{(\alpha_1 + \mu)(\gamma_1 + \mu)})$$
+$$\mu S/\Lambda = \frac{1}{R_{0,2}}(1 + \frac{w_1\beta_1H_1}{\alpha_2 + \mu} - \frac{w_2\beta_2L_1}{\gamma_2 + \mu} - \frac{w_1w_2\beta_1\beta_2L_1H_1}{(\alpha_2 + \mu)(\gamma_2 + \mu)})$$
+Combining, 
+
+\begin{equation}
+    \label{eq:Rcondsuper}
+R_{0,1}(1 + \frac{w_1\beta_1H_1}{\alpha_2 + \mu} - \frac{w_2\beta_2L_1}{\gamma_2 + \mu} - \frac{w_1w_2\beta_1\beta_2L_1H_1}{(\alpha_2 + \mu)(\gamma_2 + \mu)}) = R_{0,2}(1 + \frac{w_2\beta_2H_2}{\alpha_1 + \mu} - \frac{w_1\beta_1L_2}{\gamma_1 + \mu} - \frac{w_1w_2\beta_1\beta_2L_2H_2}{(\alpha_1 + \mu)(\gamma_1 + \mu)})
+\end{equation}
+This calculation required division by $H_i$ in the first step, which assumes $H_i \neq 0$.  Thus, when this is satisfied for positive $H$, we have a coexistence equilibrium.
+
+\subsection{The Coexistence Equilibrium}
+It is continuing work to find a form for the coexistence equilibrium.  We suspect that using superinfection will require our effective $R$ values to be equal, rather than the $R_0$s themselves, but that equal force of infection will be necessary to create the CE.  Further work will determine if this is biologically feasible.\\
+So far, we do not have a contradiction indicating the CE does not exist.
+
+\section{Discussion}
+\subsection{Impact of CE Nonexistence}
+The nonexistence of CE in a non-superinfection two-strain model, even when waning immunity is introduced, indicates that [1] is incorrect in some fashion. In [1], it was claimed that CE would exist (and was, further, globally stable) for the mass-action incidence function we are using in our model. We suspect that the authors neglected to consider the limitation that the steady state values for the transmitting category (I or H) needed to be positive, not simply nonnegative. The authors also claimed that CE would exist for other incidence functions, like saturated incidence, which we have not tested.\\
+We note that when we solve the steady-state equations \eqref{eq:supsyssteady} for a variety of nontrivial parameters ($R_{0,1} \neq R_{0,2}$) using a numerical solver, we found four real solutions each time: the DFE, two single-strain EEs, and an equilibrium with at least one of $H_1, H_2 < 0$.  This indicates there is a fourth solution, which [1] predicts; it is simply biologically infeasible.\\
+This work indicates that replenishing increasing a mutually accessible pool of susceptibles is insufficient to counter competitive advantage.  Thus, competition exclusion is a necessary consideration in multistrain epidemiological models.
+\subsection{Biological Feasibility}
+We refer several times to the ``biological infeasibility" of equal $R_0$ values. \\
+Equal $R_0$s, where all parameters are equal, are equivalent to two identical strains.  Epidemiologically, it would make more sense to model this as a single-strain infection.  It is a very uncommon, trivial case.  If one does not assume that $\mu$ is negligible, this is the only feasible way to have equal $R_0$ values.  \\
+Assuming $0 <\mu << 1$, we can discount it and use $\beta_i/\gamma_i$ to represent the force of infection (proportional to the total population) as in a nondimensionalized model.  This allows us to scale $\beta$ and $\gamma$, but is still incredibly strange.\\
+More importantly, we consider the perspective of invasion.  If the invading strain into a population does not have an effective $R$ value greater than that of the resident and we assume resident EE, then invasion cannot happen.  Thus equal $R_0$s do not permit for emergence of new strains, which is a well-known biological phenomenon that must be considered.\\
+We thus state that $R_{0,1} \neq R_{0,2}$ is ``biologically infeasible" because it ignores known real-life infection dynamics and forces either potentially invalid approximations or creates a model that ought to be reduces for simplicity.  We do not say that it is \textit{impossible} to have such a situation, but it is far from the general case and highly uncommon.  Certainly, it cannot be a general assumption.
+
+\subsection{Future Work}
+We suggest either investigating the condition for coexistence in superinfection or further utilizing \eqref{eq:bacpop} to better explain $w$ and the dynamics of the population model.
+
+\section{References}
+(1) Khyar O, Allali K. Nonlinear Dyn. 2020;102(1):489-509. \\
+(2)  van den Driessche P, Watmough J. Math Biosci. 2002;180:29-48. \\
+(3)  Metcalf BJ, Waldetoft KW, Beall BW, Brown SP. Epidemics. 2023;45:100731. \\
+(4) Shen P, Lees JA, Bee GCW, Brown SP, Weiser JN. Pneumococcal quorum sensing drives an asymmetric owner-intruder competitive strategy during carriage via the competence regulon. Nat Microbiol. 2019 Jan;4(1):198-208.\\ 
+(5) Thomas, S., El-Zayat, A. S., Gurney, J., Rattray, J., \& Brown, S. P. (2023). The las and rhl Quorum Sensing Systems in Pseudomonas aeruginosa Form a Multi-Signal Reciprocal Network Which Can Tune Reactivity to Variations in Physical and Social Environments. https://doi.org/10.1101/2023.02.23.529764\\
+(6) Chadi M. Saad-Roy, Bryan T. Grenfell, Simon A. Levin, Lorenzo Pellis, Helena B. Stage, P. van den Driessche, Ned S. Wingreen; Superinfection and the evolution of an initial asymptomatic stage. R. Soc. Open Sci. 1 January 2021; 8 (1): 202212. https://doi.org/10.1098/rsos.202212\\
+
+
+
+\end{document}
